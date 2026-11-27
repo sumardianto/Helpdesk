@@ -1,0 +1,33 @@
+# Uji otomatis database, fungsi email, dan tampilan web pada setiap perubahan.
+name: Uji
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ['supabase/**', 'web/**', 'test/**']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Siapkan PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -c "select version()"
+      - name: Pasang alat uji
+        run: |
+          npm install --no-save esbuild@0.24.0 playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Uji database
+        run: sudo ./test/run-db-test.sh
+      - name: Uji fungsi email
+        run: sudo -E env "PATH=$PATH" ESBUILD=$PWD/node_modules/esbuild node --test test/mail-sync.test.mjs
+      - name: Uji tampilan web
+        run: |
+          sudo ./test/reset-db.sh
+          sudo -u postgres psql -X -d hdweb < test/demo-seed.sql
+          sudo -E env "PATH=$PATH" PLAYWRIGHT=$PWD/node_modules/playwright node test/e2e.mjs

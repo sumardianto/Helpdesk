@@ -1,0 +1,27 @@
+# Supabase versi gratis menghentikan sementara proyek yang tidak dipakai selama 7 hari.
+# Workflow ini "menyapa" database tiap 2 hari agar helpdesk tidak tertidur saat sepi.
+# Isi Settings > Secrets and variables > Actions > Variables:
+#   SUPABASE_URL       https://xxxx.supabase.co
+#   SUPABASE_ANON_KEY  anon / publishable key (sama dengan di web/config.js)
+name: Jaga Supabase tetap aktif
+
+on:
+  schedule:
+    - cron: '17 1 */2 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sapa Supabase
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ]; then echo "::warning::Variabel SUPABASE_URL belum diisi"; exit 0; fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/rpc/app_bootstrap" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Supabase menjawab HTTP $code (401/400 normal karena tidak login)"
