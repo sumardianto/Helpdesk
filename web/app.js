@@ -3,7 +3,27 @@
 //  Semua data lewat fungsi RPC Supabase (lihat supabase/01-setup.sql).
 // =====================================================================
 const CFG = window.HELPDESK_CONFIG || {};
-const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+// Pustaka Supabase dicoba dari beberapa CDN: bila satu diblokir jaringan/antivirus, pakai yang lain
+const SUPABASE_SOURCES = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+  'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
+];
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = () => (window.supabase?.createClient ? ok() : fail(new Error('isi tidak sesuai')));
+    s.onerror = () => { s.remove(); fail(new Error('gagal dimuat')); };
+    document.head.appendChild(s);
+  });
+}
+async function loadSupabase() {
+  const errs = [];
+  for (const src of SUPABASE_SOURCES) {
+    try { await loadScript(src); return window.supabase.createClient; } catch (e) { errs.push(new URL(src).host + ': ' + e.message); }
+  }
+  throw new Error('Pustaka Supabase tidak bisa diunduh (' + errs.join('; ') + '). Coba muat ulang, matikan pemblokir iklan, atau gunakan jaringan lain.');
+}
 
 const STATUS = { open: 'Baru', assigned: 'Ditugaskan', in_progress: 'Dikerjakan', pending_user: 'Menunggu pelapor', resolved: 'Selesai', closed: 'Ditutup', cancelled: 'Dibatalkan' };
 const STATUS_LONG = { ...STATUS, in_progress: 'Sedang dikerjakan', pending_user: 'Menunggu respon Anda', resolved: 'Selesai, menunggu konfirmasi Anda' };
@@ -167,7 +187,7 @@ async function boot() {
         $('#app').innerHTML = '<div class="login"><div class="login-card"><h1>Belum dikonfigurasi</h1><p>Isi <b>supabaseUrl</b> dan <b>supabaseAnonKey</b> di file <code>web/config.js</code>, lalu muat ulang halaman ini.</p></div></div>';
         return;
       }
-      const { createClient } = await import(SUPABASE_JS);
+      const createClient = await loadSupabase();
       sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } });
     }
   } catch (e) {
